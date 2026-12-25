@@ -7993,6 +7993,16 @@ time will almost certainly lead to undesired results. Have your choice!}%
 % \cs{MT@set@pr@codes}.
 % The letterspaced font is already loaded so that \EM{1} = \fontdim6.
 %    \begin{macrocode}
+%<*lua->
+\MT@requires@luatex3{
+  \g@addto@macro\MT@get@charwd{%
+    \MT@if@opentype@font\relax{%
+      \MT@ifdefined@c@T\MT@letterspace@
+        {\advance\MT@count -\dimexpr\MT@letterspace@ sp *\dimexpr 1em/1000\relax}%
+    }%
+  }
+}\relax
+%</lua->
 %<*pdf->
 \MT@requires@pdftex6{
   \g@addto@macro\MT@get@charwd{%
@@ -9842,7 +9852,8 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %<debug>         \expandafter\fontname\font@name}%
 %<lua-|xe-|letterspace>        \let\MT@tr@features\@empty
 %<lua-|xe->        \MT@ifdefined@c@T\MT@tr@feat\MT@tr@set@features
-        \global\expandafter\font\MT@lsfont=\MT@ls@fontspec@font
+        \global\expandafter\font\MT@lsfont=\MT@ls@fontspec@font\relax
+%<lua-|letterspace>        \MT@lua{microtype.register_ls(\number\fontid\MT@lsfont)}%
 %<debug>\MT@dinfo@nl{2}{... -- new font: \expandafter\fontname\MT@lsfont}%
       }{%
 %</lua-|xe-|letterspace>
@@ -10953,11 +10964,37 @@ local function keepligature(c)
 --  end
 end
 
+microtype.ls_fonts = microtype.ls_fonts or { }
+
+local function register_ls(fid)
+  if fid then
+    microtype.ls_fonts[fid] = true
+  end
+end
+microtype.register_ls = register_ls
+
+if not microtype.keepwordspacing then
+  microtype.keepwordspacing = function(prev, f)
+    if f and microtype.ls_fonts[f] then
+      return true
+    end
+    local orig = microtype.orig_keepwordspacing
+    if type(orig) == "function" then
+      return orig(prev, f)
+    end
+    return orig
+  end
+end
+
 if luaotfload and luaotfload.letterspace then
   if luaotfload.letterspace.keepligature then
     microtype.info("overwriting function `keepligature'")
   end
   luaotfload.letterspace.keepligature = keepligature
+  if luaotfload.letterspace.keepwordspacing ~= microtype.keepwordspacing then
+    microtype.orig_keepwordspacing = luaotfload.letterspace.keepwordspacing
+    luaotfload.letterspace.keepwordspacing = microtype.keepwordspacing
+  end
 end
 
 %</luafile>
