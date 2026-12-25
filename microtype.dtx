@@ -21037,7 +21037,7 @@ end
 %<*m-t>
 \SetExtraSpacing
    [ name = default ]
-   { encoding = {OT1,T1,LY1,OT4,QX,T5} }
+   { encoding = {OT1,T1,LY1,OT4,QX,T5,EU2,TU} }
    {
 %    \end{macrocode}
 % These settings are only a first approximation. The following reasoning is from
@@ -21254,7 +21254,7 @@ end
    [ name     = nonfrench-default,
      load     = default,
      context  = nonfrench ]
-   { encoding = {OT1,T1,LY1,OT4,QX,T5} }
+   { encoding = {OT1,T1,LY1,OT4,QX,T5,EU2,TU} }
    {
      . = {240,2000,-667},
      ? = {240,2000,-667},
@@ -21291,7 +21291,7 @@ end
 %    \begin{macrocode}
 \SetExtraKerning
    [ name = empty ]
-   { encoding = {OT1,T1,T2A,LY1,OT4,QX,T5,TS1} }
+   { encoding = {OT1,T1,T2A,LY1,OT4,QX,T5,TS1,EU2,TU} }
    { }
 
 %    \end{macrocode}
@@ -21313,7 +21313,7 @@ end
    [ name     = french-default,
      context  = french,
      unit     = space   ]
-   { encoding = {OT1,T1,LY1} }
+   { encoding = {OT1,T1,LY1,EU2,TU} }
    {
      :  = {1000,}, % = \fontdimen2
      ;  = {500, }, % ~ \thinspace
@@ -21330,7 +21330,7 @@ end
      context  = french-guillemets,
      load     = french-default,
      unit     = space   ]
-   { encoding = {T1,LY1} }
+   { encoding = {T1,LY1,EU2,TU} }
    {
     \guillemotleft  = { ,800}, % = 0.8\fontdimen2
     \guillemotright = {800, }
@@ -21352,7 +21352,7 @@ end
 \SetExtraKerning
    [ name     = turkish,
      context  = turkish ]
-   { encoding = {OT1,T1,LY1} }
+   { encoding = {OT1,T1,LY1,EU2,TU} }
    {
      :  = {167, }, % = \thinspace
      !  = {167, },
