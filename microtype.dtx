@@ -7286,13 +7286,14 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %<pdf-|lua->  \MT@expansion
 }
 %    \end{macrocode}
-% Interword spacing and kerning (\pdftex\ 1.40).
+% Interword spacing and kerning (\pdftex\ 1.40, \luatex\ 0.90).
 %    \begin{macrocode}
-%<*pdf->
-\MT@requires@pdftex6{
+%<*pdf-|lua->
+%<pdf->\MT@requires@pdftex6{
+%<lua->\MT@requires@luatex5{
 \g@addto@macro\MT@setupfont{\MT@spacing\MT@kerning}
 }\relax
-%</pdf->
+%</pdf-|lua->
 %    \end{macrocode}
 % Disable ligatures (\pdftex\ 1.30).
 %    \begin{macrocode}
@@ -9516,10 +9517,82 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %\subsubsection{Interword spacing (glue)}
 %
 %\begin{macro}{\MT@spacing}
-% Adjustment of interword spacing? Only works with \pdftex.
+% Adjustment of interword spacing (\pdftex\ 1.40, \luatex\ 0.90).
 %    \begin{macrocode}
-%<*pdf->
-\MT@requires@pdftex6{
+%<*lua->
+\MT@requires@luatex5{
+  \def\MT@sp@ctx@id{0}
+  \def\MT@kn@ctx@id{0}
+  \let\MT@sync@sp@ctx\relax
+  \let\MT@sync@kn@ctx\relax
+  \def\MT@sync@sp@kn@ctx{\MT@sync@sp@ctx\MT@sync@kn@ctx}
+  \def\MT@sp@kn@init@attrs{%
+    \ifx\MT@sp@active@attr\@undefined
+      \MT@new@attr\MT@sp@active@attr{microtype@sp@active}%
+      \MT@new@attr\MT@kn@pre@attr{microtype@kn@pre}%
+      \MT@new@attr\MT@kn@app@attr{microtype@kn@app}%
+      \MT@new@attr\MT@sp@ctx@attr{microtype@sp@ctx}%
+      \MT@new@attr\MT@kn@ctx@attr{microtype@kn@ctx}%
+      \MT@new@attr\MT@proc@attr{microtype@proc}%
+      \MT@lua{microtype.enable_callbacks()}%
+    \fi
+  }
+  \def\MT@new@attr#1#2{%
+    \attributedef#1=\MT@lua{tex.write(luatexbase.new_attribute("#2"))}\relax
+  }
+  \def\MT@save@font@dimens{%
+    \MT@lua{microtype.set_font_dimens(\number\fontid\MT@font,%
+      \number\fontdimen2\MT@font,\number\fontdimen3\MT@font,%
+      \number\fontdimen4\MT@font,\number\fontdimen6\MT@font,%
+      \number\fontdimen7\MT@font)}%
+  }
+  \def\MT@set@sp@active#1{%
+    \ifx\MT@sp@active@attr\@undefined\else
+      \ifnum#1>\z@
+        \MT@sp@active@attr=\@ne
+      \else
+        \MT@sp@active@attr=\z@
+      \fi
+    \fi
+  }
+  \def\MT@set@kn@active#1{%
+    \ifx\MT@kn@pre@attr\@undefined\else
+      \ifnum#1>\z@
+        \MT@kn@pre@attr=\@ne
+        \MT@kn@app@attr=\@ne
+      \else
+        \MT@kn@pre@attr=\z@
+        \MT@kn@app@attr=\z@
+      \fi
+    \fi
+  }
+  \def\MT@sync@sp@ctx@{%
+    \edef\MT@sp@ctx@id{\MT@lua{microtype.get_sp_ctx([[\MT@sp@context]])}}%
+    \ifnum\MT@sp@ctx@id=\z@
+      \ifnum\MT@sp@ctx@attr>\z@ \MT@sp@ctx@attr=\z@ \fi
+    \else
+      \MT@sp@ctx@attr=\MT@sp@ctx@id\relax
+    \fi
+  }
+  \def\MT@sync@kn@ctx@{%
+    \edef\MT@kn@ctx@id{\MT@lua{microtype.get_kn_ctx([[\MT@kn@context]])}}%
+    \ifnum\MT@kn@ctx@id=\z@
+      \ifnum\MT@kn@ctx@attr>\z@ \MT@kn@ctx@attr=\z@ \fi
+    \else
+      \MT@kn@ctx@attr=\MT@kn@ctx@id\relax
+    \fi
+  }
+  \def\MT@sp@code@lua#1#2{%
+    \MT@lua{microtype.set_sp_code(\number\fontid\MT@font,\number\MT@sp@ctx@id,\MT@char,#1,\number#2)}%
+  }
+  \def\MT@kn@code@lua#1#2{%
+    \MT@lua{microtype.set_kn_code(\number\fontid\MT@font,\number\MT@kn@ctx@id,\MT@char,#1,\number#2)}%
+  }
+}\relax
+%</lua->
+%<*pdf-|lua->
+%<pdf->\MT@requires@pdftex6{
+%<lua->\MT@requires@luatex5{
 \def\MT@spacing{\MT@maybe@do{sp}}
 %    \end{macrocode}
 %\end{macro}
@@ -9530,6 +9603,7 @@ time will almost certainly lead to undesired results. Have your choice!}%
   \MT@if@list@exists{%
     \MT@get@opt
     \MT@reset@sp@codes
+%<lua->    \MT@save@font@dimens
     \MT@get@inh@list
     \MT@set@inputenc{c}%
     \MT@load@list\MT@sp@c@name
@@ -9550,22 +9624,28 @@ time will almost certainly lead to undesired results. Have your choice!}%
   \MT@ifempty\@tempb\relax{%
     \MT@get@space@unit2%
     \MT@scale@to@em
-    \knbscode\MT@font\MT@char=\@tempcntb
-%<debug>\MT@dinfo@nl{4}{;;; knbs (\MT@char): \number\knbscode\MT@font\MT@char: [#1]}%
+%<pdf->    \knbscode\MT@font\MT@char=\@tempcntb
+%<lua->    \MT@sp@code@lua1\@tempcntb
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; knbs (\MT@char): \number\knbscode\MT@font\MT@char: [#1]}%
+%<lua-&debug>\MT@dinfo@nl{4}{;;; knbs (\MT@char): \number\@tempcntb: [#1]}%
   }%
   \def\@tempb{#2}%
   \MT@ifempty\@tempb\relax{%
     \MT@get@space@unit3%
     \MT@scale@to@em
-    \stbscode\MT@font\MT@char=\@tempcntb
-%<debug>\MT@dinfo@nl{4}{;;; stbs (\MT@char): \number\stbscode\MT@font\MT@char: [#2]}%
+%<pdf->    \stbscode\MT@font\MT@char=\@tempcntb
+%<lua->    \MT@sp@code@lua2\@tempcntb
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; stbs (\MT@char): \number\stbscode\MT@font\MT@char: [#2]}%
+%<lua-&debug>\MT@dinfo@nl{4}{;;; stbs (\MT@char): \number\@tempcntb: [#2]}%
   }%
   \def\@tempb{#3}%
   \MT@ifempty\@tempb\relax{%
     \MT@get@space@unit4%
     \MT@scale@to@em
-    \shbscode\MT@font\MT@char=\@tempcntb
-%<debug>\MT@dinfo@nl{4}{;;; shbs (\MT@char): \number\shbscode\MT@font\MT@char: [#3]}%
+%<pdf->    \shbscode\MT@font\MT@char=\@tempcntb
+%<lua->    \MT@sp@code@lua3\@tempcntb
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; shbs (\MT@char): \number\shbscode\MT@font\MT@char: [#3]}%
+%<lua-&debug>\MT@dinfo@nl{4}{;;; shbs (\MT@char): \number\@tempcntb: [#3]}%
   }%
   \MT@ifdefined@c@T\MT@sp@inh@name{%
     \MT@ifdefined@n@T{MT@inh@\MT@sp@inh@name @\MT@char @}{%
@@ -9578,12 +9658,13 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %\begin{macro}{\MT@set@sp@heirs}
 %    \begin{macrocode}
 \def\MT@set@sp@heirs#1{%
-  \knbscode\MT@font#1=\knbscode\MT@font\MT@char
-  \stbscode\MT@font#1=\stbscode\MT@font\MT@char
-  \shbscode\MT@font#1=\shbscode\MT@font\MT@char
+%<pdf->  \knbscode\MT@font#1=\knbscode\MT@font\MT@char
+%<pdf->  \stbscode\MT@font#1=\stbscode\MT@font\MT@char
+%<pdf->  \shbscode\MT@font#1=\shbscode\MT@font\MT@char
+%<lua->  \MT@lua{microtype.copy_sp_code(\number\fontid\MT@font,\number\MT@sp@ctx@id,\MT@char,#1)}%
 %<debug>\MT@dinfo@nl{2}{-- heir of \MT@char: #1}%
-%<debug>\MT@dinfo@nl{4}{;;; knbs/stbs/shbs (#1): \number\knbscode\MT@font\MT@char/%
-%<debug>        \number\stbscode\MT@font\MT@char/\number\shbscode\MT@font\MT@char}%
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; knbs/stbs/shbs (#1): \number\knbscode\MT@font\MT@char/%
+%<pdf-&debug>        \number\stbscode\MT@font\MT@char/\number\shbscode\MT@font\MT@char}%
 }
 %    \end{macrocode}
 %\end{macro}
@@ -9593,13 +9674,22 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %    \begin{macrocode}
 \def\MT@set@all@sp#1#2#3{%
 %<debug>\MT@dinfo@nl{3}{-- knbs/stbs/shbs: setting all to #1/#2/#3}%
+%<*pdf->
   \let\MT@temp\@empty
   \MT@ifempty{#1}\relax{\g@addto@macro\MT@temp{\knbscode\MT@font\@tempcnta=#1\relax}}%
   \MT@ifempty{#2}\relax{\g@addto@macro\MT@temp{\stbscode\MT@font\@tempcnta=#2\relax}}%
   \MT@ifempty{#3}\relax{\g@addto@macro\MT@temp{\shbscode\MT@font\@tempcnta=#3\relax}}%
   \MT@do@font\MT@temp
+%</pdf->
+%<*lua->
+  \MT@lua{microtype.set_sp_preset(\number\fontid\MT@font,\number\MT@sp@ctx@id,%
+    \MT@ifempty{#1}{nil}{\number#1},%
+    \MT@ifempty{#2}{nil}{\number#2},%
+    \MT@ifempty{#3}{nil}{\number#3})}%
+%</lua->
 }
-\def\MT@reset@sp@codes@{\MT@set@all@sp\z@\z@\z@}
+%<pdf->\def\MT@reset@sp@codes@{\MT@set@all@sp\z@\z@\z@}
+%<lua->\def\MT@reset@sp@codes@{\MT@lua{microtype.reset_sp_codes(\number\fontid\MT@font,\number\MT@sp@ctx@id)}}
 \let\MT@reset@sp@codes\relax
 %    \end{macrocode}
 %\end{macro}
@@ -9633,9 +9723,10 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %\subsubsection{Additional kerning}
 %
 %\begin{macro}{\MT@kerning}
-% Again, only check for additional kerning for new versions of \pdftex.
+% Additional kerning (\pdftex\ 1.40, \luatex\ 0.90).
 %    \begin{macrocode}
-\MT@requires@pdftex6{
+%<pdf->\MT@requires@pdftex6{
+%<lua->\MT@requires@luatex5{
 \def\MT@kerning{\MT@maybe@do{kn}}
 %    \end{macrocode}
 %\end{macro}
@@ -9646,6 +9737,7 @@ time will almost certainly lead to undesired results. Have your choice!}%
   \MT@if@list@exists{%
     \MT@get@opt
     \MT@reset@kn@codes
+%<lua->    \MT@save@font@dimens
     \MT@get@inh@list
     \MT@set@inputenc{c}%
     \MT@load@list\MT@kn@c@name
@@ -9665,15 +9757,19 @@ time will almost certainly lead to undesired results. Have your choice!}%
   \MT@ifempty\@tempb\relax{%
     \MT@get@space@unit2%
     \MT@scale@to@em
-    \knbccode\MT@font\MT@char=\@tempcntb
-%<debug>\MT@dinfo@nl{4}{;;; knbc (\MT@char): \number\knbccode\MT@font\MT@char: [#1]}%
+%<pdf->    \knbccode\MT@font\MT@char=\@tempcntb
+%<lua->    \MT@kn@code@lua1\@tempcntb
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; knbc (\MT@char): \number\knbccode\MT@font\MT@char: [#1]}%
+%<lua-&debug>\MT@dinfo@nl{4}{;;; knbc (\MT@char): \number\@tempcntb: [#1]}%
   }%
   \def\@tempb{#2}%
   \MT@ifempty\@tempb\relax{%
     \MT@get@space@unit2%
     \MT@scale@to@em
-    \knaccode\MT@font\MT@char=\@tempcntb
-%<debug>\MT@dinfo@nl{4}{;;; knac (\MT@char): \number\knaccode\MT@font\MT@char: [#2]}%
+%<pdf->    \knaccode\MT@font\MT@char=\@tempcntb
+%<lua->    \MT@kn@code@lua2\@tempcntb
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; knac (\MT@char): \number\knaccode\MT@font\MT@char: [#2]}%
+%<lua-&debug>\MT@dinfo@nl{4}{;;; knac (\MT@char): \number\@tempcntb: [#2]}%
   }%
   \MT@ifdefined@c@T\MT@kn@inh@name{%
     \MT@ifdefined@n@T{MT@inh@\MT@kn@inh@name @\MT@char @}{%
@@ -9686,11 +9782,12 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %\begin{macro}{\MT@set@kn@heirs}
 %    \begin{macrocode}
 \def\MT@set@kn@heirs#1{%
-  \knbccode\MT@font#1=\knbccode\MT@font\MT@char
-  \knaccode\MT@font#1=\knaccode\MT@font\MT@char
+%<pdf->  \knbccode\MT@font#1=\knbccode\MT@font\MT@char
+%<pdf->  \knaccode\MT@font#1=\knaccode\MT@font\MT@char
+%<lua->  \MT@lua{microtype.copy_kn_code(\number\fontid\MT@font,\number\MT@kn@ctx@id,\MT@char,#1)}%
 %<debug>\MT@dinfo@nl{2}{-- heir of \MT@char: #1}%
-%<debug>\MT@dinfo@nl{4}{;;; knbc (#1): \number\knbccode\MT@font\MT@char/%
-%<debug>                               \number\knaccode\MT@font\MT@char}%
+%<pdf-&debug>\MT@dinfo@nl{4}{;;; knbc (#1): \number\knbccode\MT@font\MT@char/%
+%<pdf-&debug>                               \number\knaccode\MT@font\MT@char}%
 }
 %    \end{macrocode}
 %\end{macro}
@@ -9700,12 +9797,20 @@ time will almost certainly lead to undesired results. Have your choice!}%
 %    \begin{macrocode}
 \def\MT@set@all@kn#1#2{%
 %<debug>\MT@dinfo@nl{3}{-- knac/knbc: setting all to #1/#2}%
+%<*pdf->
   \let\MT@temp\@empty
   \MT@ifempty{#1}\relax{\g@addto@macro\MT@temp{\knbccode\MT@font\@tempcnta=#1\relax}}%
   \MT@ifempty{#2}\relax{\g@addto@macro\MT@temp{\knaccode\MT@font\@tempcnta=#2\relax}}%
   \MT@do@font\MT@temp
+%</pdf->
+%<*lua->
+  \MT@lua{microtype.set_kn_preset(\number\fontid\MT@font,\number\MT@kn@ctx@id,%
+    \MT@ifempty{#1}{nil}{\number#1},%
+    \MT@ifempty{#2}{nil}{\number#2})}%
+%</lua->
 }
-\def\MT@reset@kn@codes@{\MT@set@all@kn\z@\z@}
+%<pdf->\def\MT@reset@kn@codes@{\MT@set@all@kn\z@\z@}
+%<lua->\def\MT@reset@kn@codes@{\MT@lua{microtype.reset_kn_codes(\number\fontid\MT@font,\number\MT@kn@ctx@id)}}
 \let\MT@reset@kn@codes\relax
 %    \end{macrocode}
 %\end{macro}
@@ -9730,7 +9835,7 @@ time will almost certainly lead to undesired results. Have your choice!}%
   \MT@set@all@kn\@tempa\@tempb
 }
 }\relax
-%</pdf->
+%</pdf-|lua->
 %    \end{macrocode}
 %\end{macro}
 %\end{macro}
@@ -10995,6 +11100,376 @@ if luaotfload and luaotfload.letterspace then
     microtype.orig_keepwordspacing = luaotfload.letterspace.keepwordspacing
     luaotfload.letterspace.keepwordspacing = microtype.keepwordspacing
   end
+end
+
+-- Interword spacing and extra kerning (pdfTeX parity for LuaTeX)
+microtype.sp_codes    = microtype.sp_codes    or { }
+microtype.kn_codes    = microtype.kn_codes    or { }
+microtype.sp_presets  = microtype.sp_presets  or { }
+microtype.kn_presets  = microtype.kn_presets  or { }
+microtype.font_dimens = microtype.font_dimens or { }
+microtype.sp_contexts = microtype.sp_contexts or { ["@"] = 0 }
+microtype.kn_contexts = microtype.kn_contexts or { ["@"] = 0 }
+microtype.sp_next_ctx = microtype.sp_next_ctx or 1
+microtype.kn_next_ctx = microtype.kn_next_ctx or 1
+
+local function clamp_code(v)
+  v = math.tointeger(v) or 0
+  if v > 1000 then return 1000 end
+  if v < -1000 then return -1000 end
+  return v
+end
+
+local floor = math.floor
+local abs   = math.abs
+
+local function round_sp(x)
+  if not x then return 0 end
+  if x >= 0 then return floor(x + 0.5) end
+  return -floor(-x + 0.5)
+end
+
+local function scale_em(quad, code)
+  if code == 0 or quad == 0 then return 0 end
+  return round_sp(quad * code / 1000)
+end
+
+local function get_ctx_id(tbl, next_key, name)
+  if name == "" then name = "@" end
+  local id = tbl[name]
+  if not id then
+    id = microtype[next_key]
+    microtype[next_key] = id + 1
+    tbl[name] = id
+  end
+  tex_write(id)
+end
+
+function microtype.get_sp_ctx(name)
+  get_ctx_id(microtype.sp_contexts, "sp_next_ctx", name)
+end
+
+function microtype.get_kn_ctx(name)
+  get_ctx_id(microtype.kn_contexts, "kn_next_ctx", name)
+end
+
+function microtype.set_font_dimens(fid, p2, p3, p4, p6, p7)
+  microtype.font_dimens[fid] = { p2, p3, p4, p6, p7 }
+end
+
+local function get_font_dimens(fid)
+  local fd = microtype.font_dimens[fid]
+  if fd then return fd end
+  local f = font.getfont(fid)
+  if f and f.parameters then
+    local p = f.parameters
+    fd = {
+      round_sp(p.space),
+      round_sp(p.space_stretch),
+      round_sp(p.space_shrink),
+      round_sp(p.quad),
+      round_sp(p.extra_space),
+    }
+    microtype.font_dimens[fid] = fd
+    return fd
+  end
+  return nil
+end
+
+local function ensure_ctx_table(root, fid, ctx)
+  local ft = root[fid]
+  if not ft then
+    ft = { }
+    root[fid] = ft
+  end
+  local ct = ft[ctx]
+  if not ct then
+    ct = { }
+    ft[ctx] = ct
+  end
+  return ct
+end
+
+local function reset_codes(codes, presets, fid, ctx)
+  local ft = codes[fid]
+  if ft then ft[ctx] = nil end
+  local pt = presets[fid]
+  if pt then pt[ctx] = nil end
+end
+
+function microtype.reset_sp_codes(fid, ctx)
+  reset_codes(microtype.sp_codes, microtype.sp_presets, fid, ctx)
+end
+
+function microtype.reset_kn_codes(fid, ctx)
+  reset_codes(microtype.kn_codes, microtype.kn_presets, fid, ctx)
+end
+
+local function set_preset(codes, presets, fid, ctx, vals, count)
+  local ft = codes[fid]
+  if ft then ft[ctx] = nil end
+  local pt = presets[fid]
+  if not pt then
+    pt = { }
+    presets[fid] = pt
+  end
+  for i = 1, count do
+    if vals[i] ~= nil then vals[i] = clamp_code(vals[i]) end
+  end
+  pt[ctx] = vals
+end
+
+function microtype.set_sp_preset(fid, ctx, a, b, c)
+  set_preset(microtype.sp_codes, microtype.sp_presets, fid, ctx, { a, b, c }, 3)
+end
+
+function microtype.set_kn_preset(fid, ctx, a, b)
+  set_preset(microtype.kn_codes, microtype.kn_presets, fid, ctx, { a, b }, 2)
+end
+
+local function set_code(codes, fid, ctx, ch, slot, val)
+  local ct = ensure_ctx_table(codes, fid, ctx)
+  local e = ct[ch]
+  if not e then
+    e = { }
+    ct[ch] = e
+  end
+  e[slot] = clamp_code(val)
+end
+
+function microtype.set_sp_code(fid, ctx, ch, slot, val)
+  set_code(microtype.sp_codes, fid, ctx, ch, slot, val)
+end
+
+function microtype.set_kn_code(fid, ctx, ch, slot, val)
+  set_code(microtype.kn_codes, fid, ctx, ch, slot, val)
+end
+
+local function copy_code(codes, presets, fid, ctx, src, dst, count)
+  local ct = ensure_ctx_table(codes, fid, ctx)
+  local se = ct[src]
+  local pt = presets[fid]
+  local pre = pt and pt[ctx]
+  local de = { }
+  for i = 1, count do
+    if se and se[i] ~= nil then
+      de[i] = se[i]
+    elseif pre and pre[i] ~= nil then
+      de[i] = pre[i]
+    else
+      de[i] = 0
+    end
+  end
+  ct[dst] = de
+end
+
+function microtype.copy_sp_code(fid, ctx, src, dst)
+  copy_code(microtype.sp_codes, microtype.sp_presets, fid, ctx, src, dst, 3)
+end
+
+function microtype.copy_kn_code(fid, ctx, src, dst)
+  copy_code(microtype.kn_codes, microtype.kn_presets, fid, ctx, src, dst, 2)
+end
+
+if node and node.direct and node.direct.getglue and node.direct.setglue then
+  local nd            = node.direct
+  local todirect      = nd.todirect
+  local tonode        = nd.tonode
+  local getid         = nd.getid
+  local getsubtype    = nd.getsubtype
+  local getfont       = nd.getfont
+  local getchar       = nd.getchar
+  local getnext       = nd.getnext
+  local getfield      = nd.getfield
+  local setfield      = nd.setfield
+  local getglue       = nd.getglue
+  local setglue       = nd.setglue
+  local insert_before = nd.insert_before
+  local insert_after  = nd.insert_after
+  local new_node      = nd.new
+  local get_attr      = nd.get_attribute
+  local set_attr      = nd.set_attribute
+
+  local id_glyph = node.id("glyph")
+  local id_glue  = node.id("glue")
+  local id_kern  = node.id("kern")
+  local id_disc  = node.id("disc")
+  local id_math  = node.id("math")
+
+  local sp_active_attr, kn_pre_attr, kn_app_attr
+  local sp_ctx_attr, kn_ctx_attr, proc_attr
+  local callbacks_enabled = false
+
+  local sp_codes   = microtype.sp_codes
+  local kn_codes   = microtype.kn_codes
+  local sp_presets = microtype.sp_presets
+  local kn_presets = microtype.kn_presets
+
+  local function adjust_spacing_glue(g, fid, ch)
+    if get_attr(g, proc_attr) then return end
+    local sp_on = get_attr(g, sp_active_attr)
+    if not sp_on or sp_on <= 0 then return end
+    local fd = get_font_dimens(fid)
+    if not fd then return end
+    local w, s, sh, so, sho = getglue(g)
+    local orig_so, orig_sho = so, sho
+    local bw, bs, bsh = w, s, sh
+    local p2, p3, p4, p6, p7 = fd[1], fd[2], fd[3], fd[4], fd[5]
+    local sub = getsubtype(g)
+    local reset_sf = false
+    if sub == 14 then
+      local sw, ss, ssh, sso, ssho = tex.getglue("spaceskip")
+      if sw ~= 0 or ss ~= 0 or ssh ~= 0 or sso ~= 0 or ssho ~= 0 then
+        bw, bs, bsh = sw, ss, ssh
+        so, sho = sso, ssho
+      else
+        bw, bs, bsh = p2, p3, p4
+        so, sho = 0, 0
+      end
+      reset_sf = true
+    elseif sub == 13 and so == 0 and sho == 0 then
+      local w_is_p2  = abs(w - p2) <= 4
+      local w_is_p27 = abs(w - (p2 + p7)) <= 4
+      if w_is_p2 or w_is_p27 then
+        if p3 > 0 and p4 > 0 then
+          if s > 0 then
+            local r = s / p3
+            local extra = (s >= 2 * p3 - 2)
+            if abs(sh - p4 / r) <= 4 and ((extra and w_is_p27) or (not extra and w_is_p2)) then
+              bw, bs, bsh = p2, p3, p4
+              reset_sf = (not w_is_p2) or (abs(s - p3) > 4) or (abs(sh - p4) > 4)
+            end
+          end
+        elseif w_is_p27 and s == 0 and sh == 0 and p7 ~= 0 then
+          bw, bs, bsh = p2, p3, p4
+          reset_sf = true
+        end
+      end
+    end
+    local ctx   = get_attr(g, sp_ctx_attr) or 0
+    local ft    = sp_codes[fid]
+    local ct    = ft and ft[ctx]
+    local entry = ct and ct[ch]
+    local pt    = sp_presets[fid]
+    local pre   = pt and pt[ctx]
+    local knbs  = (entry and entry[1] ~= nil) and entry[1] or (pre and pre[1]) or 0
+    local stbs  = (entry and entry[2] ~= nil) and entry[2] or (pre and pre[2]) or 0
+    local shbs  = (entry and entry[3] ~= nil) and entry[3] or (pre and pre[3]) or 0
+    if knbs ~= 0 or stbs ~= 0 or shbs ~= 0 or reset_sf then
+      local nw  = bw + scale_em(p6, knbs)
+      local ns  = (so == 0) and (bs + scale_em(p6, stbs)) or bs
+      local nsh = (sho == 0) and (bsh + scale_em(p6, shbs)) or bsh
+      if nw ~= w or ns ~= s or nsh ~= sh or so ~= orig_so or sho ~= orig_sho then
+        setglue(g, nw, ns, nsh, so, sho)
+      end
+      set_attr(g, proc_attr, 1)
+    end
+  end
+
+  local function process_direct(head)
+    local n = head
+    local math_depth = 0
+    while n do
+      local nxt = getnext(n)
+      local id = getid(n)
+      if id == id_math then
+        local sub = getsubtype(n)
+        if sub == 0 then
+          math_depth = math_depth + 1
+        elseif sub == 1 and math_depth > 0 then
+          math_depth = math_depth - 1
+        end
+      elseif math_depth == 0 and id == id_glyph then
+        local fid = getfont(n)
+        local ch  = getchar(n)
+        -- Apply spacing to immediately following space glue BEFORE inserting knac kern.
+        if nxt and getid(nxt) == id_glue then
+          local sub = getsubtype(nxt)
+          if sub == 13 or sub == 14 then
+            adjust_spacing_glue(nxt, fid, ch)
+          end
+        end
+        -- Apply extra kerning (prepend/append) to this glyph.
+        if not get_attr(n, proc_attr) then
+          local pre_on = get_attr(n, kn_pre_attr)
+          local app_on = get_attr(n, kn_app_attr)
+          local use_pre = pre_on and pre_on > 0
+          local use_app = app_on and app_on > 0
+          if use_pre or use_app then
+            local ctx   = get_attr(n, kn_ctx_attr) or 0
+            local ft    = kn_codes[fid]
+            local ct    = ft and ft[ctx]
+            local entry = ct and ct[ch]
+            local pt    = kn_presets[fid]
+            local pre   = pt and pt[ctx]
+            local knbc  = use_pre and ((entry and entry[1] ~= nil) and entry[1] or (pre and pre[1]) or 0) or 0
+            local knac  = use_app and ((entry and entry[2] ~= nil) and entry[2] or (pre and pre[2]) or 0) or 0
+            if knbc ~= 0 or knac ~= 0 then
+              local fd = get_font_dimens(fid)
+              local p6 = fd and fd[4] or 0
+              if p6 ~= 0 then
+                if knbc ~= 0 then
+                  local k = new_node(id_kern, 1)
+                  setfield(k, "kern", scale_em(p6, knbc))
+                  head = insert_before(head, n, k)
+                end
+                if knac ~= 0 then
+                  local k = new_node(id_kern, 1)
+                  setfield(k, "kern", scale_em(p6, knac))
+                  head = insert_after(head, n, k)
+                end
+                set_attr(n, proc_attr, 1)
+              end
+            end
+          end
+        end
+      elseif math_depth == 0 and id == id_disc then
+        local rep_l = getfield(n, "replace")
+        if rep_l and nxt and getid(nxt) == id_glue then
+          local sub = getsubtype(nxt)
+          if sub == 13 or sub == 14 then
+            local rep_tail = rep_l
+            local tn = getnext(rep_tail)
+            while tn do
+              rep_tail = tn
+              tn = getnext(tn)
+            end
+            if getid(rep_tail) == id_glyph then
+              adjust_spacing_glue(nxt, getfont(rep_tail), getchar(rep_tail))
+            end
+          end
+        end
+        local pre_l = getfield(n, "pre")
+        if pre_l then setfield(n, "pre", process_direct(pre_l)) end
+        local post_l = getfield(n, "post")
+        if post_l then setfield(n, "post", process_direct(post_l)) end
+        if rep_l then setfield(n, "replace", process_direct(rep_l)) end
+      end
+      n = nxt
+    end
+    return head
+  end
+
+  local function process_nodes(head)
+    if not head then return head end
+    return tonode(process_direct(todirect(head)))
+  end
+
+  function microtype.enable_callbacks()
+    sp_active_attr = luatexbase.attributes["microtype@sp@active"]
+    kn_pre_attr    = luatexbase.attributes["microtype@kn@pre"]
+    kn_app_attr    = luatexbase.attributes["microtype@kn@app"]
+    sp_ctx_attr    = luatexbase.attributes["microtype@sp@ctx"]
+    kn_ctx_attr    = luatexbase.attributes["microtype@kn@ctx"]
+    proc_attr      = luatexbase.attributes["microtype@proc"]
+    if not callbacks_enabled then
+      luatexbase.add_to_callback("pre_linebreak_filter", process_nodes, "microtype.spacing_kerning")
+      luatexbase.add_to_callback("hpack_filter", process_nodes, "microtype.spacing_kerning")
+      callbacks_enabled = true
+    end
+  end
+else
+  function microtype.enable_callbacks() end
 end
 
 %</luafile>
@@ -12650,6 +13125,7 @@ end
 %    \begin{macrocode}
     \MT@glet\glb@currsize\@empty
     \setkeys{MTC}{#1}%
+    \MT@ifdefined@c@T\MT@sync@sp@kn@ctx\MT@sync@sp@kn@ctx
     \selectfont
     \MT@reset@context
   }%
@@ -13653,7 +14129,7 @@ end
 %\begin{macro}{\SetExtraSpacing}
 %\changes{v2.0}{2005/09/28}{new command: adjustment of interword spacing} ^^A (beta:1)
 %    \begin{macrocode}
-%<*pdf->
+%<*pdf-|lua->
 \def\SetExtraSpacing{%
   \MT@begin@catcodes
   \MT@SetExtraSpacing
@@ -13704,7 +14180,7 @@ end
   \MT@gdef@n{MT@kn@c@\MT@kn@c@name}{#3}%
   \MT@end@catcodes
 }
-%</pdf->
+%</pdf-|lua->
 %    \end{macrocode}
 %\end{macro}
 %\end{macro}
@@ -14010,7 +14486,7 @@ end
 %    \end{macrocode}
 % Spacing and kerning codes may additionally be relative to space dimensions.
 %    \begin{macrocode}
-%<*pdf->
+%<*pdf-|lua->
 \MT@map@clist@n{sp,kn}{%
   \define@key{MT@#1@c}{unit}[space]{%
     \MT@glet@nc{MT@#1@c@\MT@curr@set@name @unit}\@empty
@@ -14025,7 +14501,7 @@ end
     }%
   }%
 }
-%</pdf->
+%</pdf-|lua->
 %    \end{macrocode}
 % The first argument to \cs{SetExpansion} accepts some more options.
 %    \begin{macrocode}
@@ -15267,15 +15743,23 @@ end
 %<pdf->  \MT@define@optionX@{spacing}{\pdfadjustinterwordglue\@tempcnta}
 %<pdf->  \MT@define@optionX@{kerning}{\pdfprependkern\@tempcnta
 %<pdf->                               \pdfappendkern\@tempcnta}
+%<*lua->
+  \MT@requires@luatex5{
+    \MT@define@optionX@{spacing}{\MT@set@sp@active\@tempcnta}
+    \MT@define@optionX@{kerning}{\MT@set@kn@active\@tempcnta}
+  }{
+    \define@key{MTX}{kerning}[true]{\MT@warning{Ignoring kerning setup}}
+    \define@key{MTX}{spacing}[true]{\MT@warning{Ignoring spacing setup}}
+  }
+%</lua->
 %<pdf-|lua->}{
 %    \end{macrocode}
-% Disable for older \pdftex\ versions and for \xetex\ and \luatex.
+% Disable for older \pdftex/\luatex\ versions and for \xetex.
 %    \begin{macrocode}
 %<pdf-|lua->\define@key{MTX}{tracking}[true]{\MT@warning{Ignoring tracking setup}}
-%<lua->}
 \define@key{MTX}{kerning}[true]{\MT@warning{Ignoring kerning setup}}
 \define@key{MTX}{spacing}[true]{\MT@warning{Ignoring spacing setup}}
-%<pdf->}
+%<pdf-|lua->}
 \define@key{MTX}{activate}[true]{%
   \setkeys{MTX}{protrusion={#1}}%
 %<pdf-|lua->  \setkeys{MTX}{expansion={#1}}%
@@ -15752,11 +16236,29 @@ end
 %\end{macro}
 %\begin{macro}{\MT@setup@spacing}
 %    \begin{macrocode}
-%<*pdf->
+%<*lua->
+}{
+  \def\MT@setup@tracking{%
+    \ifMT@tracking
+      \MT@error{The tracking feature only works with luatex 0.62\MessageBreak
+        or newer. Switching it off}{Upgrade luatex.}%
+      \MT@trackingfalse
+      \MT@let@nc{MT@tracking}\relax
+    \else
+      \MT@info@nl{No adjustment of tracking (luatex too old)}%
+    \fi
+  }
+}
+\MT@requires@luatex5{
+%</lua->
+%<*pdf-|lua->
   \def\MT@setup@spacing{%
     \ifMT@spacing
       \edef\MT@active@features{\MT@active@features,sp}%
-      \pdfadjustinterwordglue\@ne
+%<pdf->      \pdfadjustinterwordglue\@ne
+%<lua->      \MT@sp@kn@init@attrs
+%<lua->      \let\MT@sync@sp@ctx\MT@sync@sp@ctx@
+%<lua->      \MT@set@sp@active\@ne
       \MT@info@nl{Adjustment of interword spacing enabled}%
 %    \end{macrocode}
 %\changes{v2.5}{2011/11/29}{warning with \pkg{ragged2e}
@@ -15811,8 +16313,11 @@ end
   \def\MT@setup@kerning{%
     \ifMT@kerning
       \edef\MT@active@features{\MT@active@features,kn}%
-      \pdfprependkern\@ne
-      \pdfappendkern\@ne
+%<pdf->      \pdfprependkern\@ne
+%<pdf->      \pdfappendkern\@ne
+%<lua->      \MT@sp@kn@init@attrs
+%<lua->      \let\MT@sync@kn@ctx\MT@sync@kn@ctx@
+%<lua->      \MT@set@kn@active\@ne
       \MT@info@nl{Adjustment of character kerning enabled}%
       \MT@check@active@set{kn}%
     \else
@@ -15820,48 +16325,40 @@ end
       \MT@info@nl{No adjustment of character kerning}%
     \fi
   }
-%</pdf->
+%</pdf-|lua->
 %    \end{macrocode}
 %\end{macro}
 %\begin{macro}{\MT@error@doesnt@work}
 % If \pdftex\ is too old, we disable tracking, spacing and kerning,
 %\changes{v2.3a}{2008/02/16}{error messages if \pdftex\ is too old for extensions}
 % and throw an error message.
-% We also switch the features off for \luatex\ and \xetex.
+% We also switch the features off for older \luatex\ and \xetex.
 %    \begin{macrocode}
 %<pdf-|lua->}{
-%<*lua->
-  \def\MT@setup@tracking{%
-    \ifMT@tracking
-      \MT@error{The tracking feature only works with luatex 0.62\MessageBreak
-        or newer. Switching it off}{Upgrade luatex.}%
-      \MT@trackingfalse
-      \MT@let@nc{MT@tracking}\relax
-    \else
-      \MT@info@nl{No adjustment of tracking (luatex too old)}%
-    \fi
-  }
-}
-%</lua->
 %<*pdf-|lua-|xe->
   \def\MT@error@doesnt@work#1{%
     \csname ifMT@#1\endcsname
-      \MT@error{The #1 feature only works with pdftex 1.40\MessageBreak
-        or newer. Switching it off}
+      \MT@error{The #1 feature only works with %
+%<pdf->pdftex 1.40%
+%<lua->luatex 0.90%
+%<xe->pdftex 1.40%
+        \MessageBreak or newer. Switching it off}
 %<pdf->        {Upgrade pdftex.}%
-%<lua-|xe->        {Use pdftex instead.}%
+%<lua->        {Upgrade luatex.}%
+%<xe->        {Use pdftex or luatex instead.}%
       \csname MT@#1false\endcsname
       \MT@let@nc{MT@#1}\relax
     \else
       \MT@info@nl{No adjustment of #1%
 %<pdf->      \space(pdftex too old)%
+%<lua->      \space(luatex too old)%
       }%
     \fi
   }
 %<pdf->  \def\MT@setup@tracking{\MT@error@doesnt@work{tracking}}
   \def\MT@setup@kerning {\MT@error@doesnt@work{kerning}}
   \def\MT@setup@spacing {\MT@error@doesnt@work{spacing}}
-%<pdf->}
+%<pdf-|lua->}
 %</pdf-|lua-|xe->
 %    \end{macrocode}
 %\end{macro}
@@ -16036,10 +16533,9 @@ end
 %    \end{macrocode}
 % The \pkg{polyglossia} package has a useful hook.
 %\changes{v3.0c}{2022/01/21}{make \opt{babel} option work with \pkg{polyglossia}}
-% Unfortunately, compatibility with \pkg{polyglossia} is less useful in itself,
-% as only \luatex\ allows working on font copies, and currently doesn't provide
-% the kerning or spacing feature. But who knows, maybe somebody would want more
-% protrusion in French\dots
+% With \luatex\ 0.90 or newer, \pkg{polyglossia} can also take advantage of
+% kerning and spacing contexts in addition to font copies for protrusion and
+% expansion.
 %    \begin{macrocode}
     }{%
       \@ifpackageloaded{polyglossia}{%
